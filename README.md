@@ -1,50 +1,66 @@
-# Mega OS v0.1
+# Mega OS++ User Manual
 
-`MegaOS` adalah serial shell modular, memory-safe, dan sistem runner script yang dirancang khusus untuk platform **Arduino Mega 2560** dengan ekspansi Ethernet dan SD Card. Sistem ini dirancang untuk beroperasi dengan batasan SRAM yang ketat (8KB) dan mendukung akses perintah melalui Serial Monitor maupun Telnet.
+Selamat datang di Mega OS++, sistem operasi *next-generation* untuk perangkat berbasis ATmega2560 (Arduino Mega). Sistem ini dirancang untuk memberikan fleksibilitas tinggi dalam mengelola periferal perangkat keras dan menjalankan skrip otomasi dengan antarmuka berbasis *shell*.
 
-## Fitur Utama
-- **Memory-Safe:** Tanpa penggunaan `String` dinamis, menggunakan *fixed buffer* dan `F()` macros.
-- **Unified Stream:** Perintah yang sama berfungsi untuk Serial dan Telnet melalui `Print&`.
-- **Modular:** Kode terbagi berdasarkan sistem (Guard, Shell, FS, I/O, Network).
-- **Scripting:** Mendukung `.sh` script dengan *recursion depth guard*.
+## Cara Mengakses Sistem
+Anda dapat berinteraksi dengan Mega OS++ melalui dua cara:
+1.  **Serial Monitor**: Terhubung langsung via kabel USB (baud rate 9600).
+2.  **Telnet**: Terhubung melalui jaringan Ethernet pada port 23.
 
-## Daftar Perintah (Command Table)
+Saat sistem siap, Anda akan melihat prompt: `user@megaos:/$`
 
-| Kategori | Perintah | Deskripsi | Contoh Penggunaan |
-| :--- | :--- | :--- | :--- |
-| **System** | `help` | Daftar semua perintah | `help` |
-| | `uname` | Info versi sistem | `uname` |
-| | `uptime` | Waktu aktif sistem (detik) | `uptime` |
-| | `mem` | Sisa SRAM tersedia | `mem` |
-| | `reboot` | Reset sistem | `reboot` |
-| **FS** | `ls` | Daftar isi direktori | `ls` |
-| | `pwd` | Lokasi direktori saat ini | `pwd` |
-| | `cd` | Berpindah direktori | `cd` |
-| | `sh` | Menjalankan script file | `sh boot.sh` |
-| **I/O** | `pinmode` | Set mode pin (in/out/pullup) | `pinmode 13 out` |
-| | `gpio` | Operasi pin digital | `gpio write 13 1`, `gpio read 13` |
-| | `pwm` | Output PWM (0-255) | `pwm 9 128` |
-| | `adc` | Baca input analog | `adc 14` (A0) |
-| **Net** | `ifconfig` | Tampilkan IP lokal | `ifconfig` |
-| | `tcpcheck` | Test koneksi TCP | `tcpcheck 192.168.1.1 80` |
-| | `curl` | HTTP GET request | `curl google.com` |
+---
 
-## Cara Penggunaan Scripting (`.sh`)
-Anda dapat membuat file teks pada kartu SD (format FAT16/32) dengan ekstensi `.sh`. Baris yang diawali dengan `#` akan dianggap sebagai komentar dan dilewati.
+## Daftar Fitur & Perintah
+Berikut adalah perintah yang dapat Anda gunakan di terminal:
 
-**Contoh isi `/init.sh`:**
-```bash
-# Setup output pin
-pinmode 13 out
-# Turn on LED
-gpio write 13 1
-# Log status
-mem
-```
-Jalankan di shell: `sh init.sh`
+### Sistem & Informasi
+*   `uname`    : Menampilkan informasi versi OS dan arsitektur sistem.
+*   `uptime`   : Menampilkan durasi waktu sistem telah berjalan (detik).
+*   `mem`      : Menampilkan sisa memori SRAM yang tersedia.
+*   `help`     : Daftar semua perintah.
+*   `reboot`   : Reset sistem.
 
+### Manajemen File & Direktori (SD Card)
+*   `ls`       : Menampilkan daftar file dan direktori pada SD Card.
+*   `pwd`      : Lokasi direktori saat ini.
+*   `cd`       : Berpindah direktori.
+*   `cat <path>` : Menampilkan isi file teks atau membaca data dari perangkat VFS.
+*   `rm <file>`  : Menghapus file dari SD Card.
+
+### Manajemen Periferal (VFS)
+Sistem menggunakan Virtual File System (VFS) untuk berinteraksi dengan perangkat keras:
+*   **GPIO**: Baca/Tulis status pin digital.
+    *   `cat /gpio/13` : Membaca status pin 13.
+    *   `echo 1 > /gpio/13` : Mengatur pin 13 ke HIGH.
+*   **ADC**: Membaca sensor analog.
+    *   `cat /adc/0` : Membaca nilai dari pin analog A0.
+*   **PWM**: Output PWM.
+    *   `pwm <pin> <val>` : Output PWM (0-255).
+*   **EEPROM**: Menyimpan data permanen.
+    *   `cat /eeprom/10` : Membaca nilai di alamat 10.
+    *   `echo 255 > /eeprom/10` : Menyimpan nilai 255 ke alamat 10.
+*   **Pin Mode**:
+    *   `pinmode <pin> <mode>` : Set mode pin (in/out/pullup).
+
+### Jaringan
+*   `ifconfig` : Menampilkan alamat IP perangkat.
+*   `ping <host>` : Melakukan pengecekan latensi koneksi ke server.
+*   `tcpcheck` : Test koneksi TCP.
+*   `curl <GET|POST> <host> <path> [body]` : Melakukan request HTTP sederhana.
+
+### Skrip Otomasi
+Anda dapat menjalankan skrip `.sh` yang disimpan di SD Card dengan perintah:
+*   `sh <filename>` : Mengeksekusi skrip otomasi.
+    *   Mendukung struktur `loop <N> { ... }` untuk perulangan.
+    *   Mendukung kondisi `if [ <cond> ]`.
+*   **Interrupt**: Tekan `Ctrl+C` (ASCII 0x03) pada serial untuk membatalkan skrip yang sedang berjalan secara instan.
+
+---
 ## Catatan Teknis
 1.  **SPI Safety:** Sistem mengelola CS pin secara otomatis (SD = 4, ETH = 10, SS = 53).
 2.  **SRAM Guard:** Jika sistem menunjukkan error `Err: 1` (ERR_LOW_MEM), artinya penggunaan memori mendekati batas aman (512 bytes).
 3.  **Boot Flow:** Sistem otomatis mencari `/boot.sh` saat startup jika kartu SD berhasil di-mount.
-4.  **Telnet Access:** Akses shell melalui port 23 dengan koneksi telnet standar (misalnya `telnet <IP_ADDRESS> 23`).
+
+*Mega OS++ dirancang untuk memberikan kendali penuh pada perangkat keras Anda dengan kemudahan pengelolaan sistem berbasis file.*
+

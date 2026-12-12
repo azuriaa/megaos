@@ -1,16 +1,62 @@
 #include "config.h"
 #include "sys_guard.h"
-#include "shell.h"
 #include "fs_sd.h"
-#include "net_eth.h"
 #include <Ethernet.h>
+#include "Kernel.h"
+#include "SdFileDevice.h"
+#include "GpioDevice.h" // Tambahkan ini
+#include "AdcDevice.h"  // Tambahkan ini
+#include "EepromDevice.h"
+#include "Terminal.h"
+#include "ScriptEngine.h"
+#include "SystemCommands.h"
+#include "CurlCommand.h"
+#include "NetworkService.h"
+#include "FsCommands.h"  // Tambahkan ini
+#include "NetCommands.h" // Tambahkan ini
+#include "Shell.h"
 
 extern byte mac[];
 extern EthernetServer telnetServer;
+Kernel systemKernel;
+ScriptEngine scriptEngine;
+Shell systemShell;
+
+SdFileDevice sdDevice;
+GpioDevice gpioDevice; // Tambahkan ini
+AdcDevice adcDevice;   // Tambahkan ini
+EepromDevice eepromDevice;
 
 void setup()
 {
     Serial.begin(9600);
+
+    // Register Devices
+    systemKernel.registerDevice(&sdDevice);
+    systemKernel.registerDevice(&gpioDevice); // Tambahkan ini
+    systemKernel.registerDevice(&adcDevice);  // Tambahkan ini
+    systemKernel.registerDevice(&eepromDevice);
+
+    // Register Commands
+    static UnameCommand unameCmd;
+    static UptimeCommand uptimeCmd;
+    static MemCommand memCmd;
+    static CurlCommand curlCmd;
+    static LsCommand lsCmd;
+    static CatCommand catCmd;
+    static RmCommand rmCmd;
+    static IfconfigCommand ifconfigCmd;
+    static PingCommand pingCmd;
+
+    systemShell.registerCommand(&unameCmd);
+    systemShell.registerCommand(&uptimeCmd);
+    systemShell.registerCommand(&memCmd);
+    systemShell.registerCommand(&curlCmd);
+    systemShell.registerCommand(&lsCmd);
+    systemShell.registerCommand(&catCmd);
+    systemShell.registerCommand(&rmCmd);
+    systemShell.registerCommand(&ifconfigCmd);
+    systemShell.registerCommand(&pingCmd);
 
     // SPI Pin Safety
     pinMode(PIN_MEGA_SS, OUTPUT);
@@ -71,7 +117,7 @@ void telnetLoop()
                 if (telnetPos > 0)
                 {
                     telnetBuf[telnetPos] = '\0';
-                    executeLine(telnetBuf, client);
+                    systemShell.execute(telnetBuf, client);
                     telnetPos = 0;
                 }
             }
@@ -90,6 +136,18 @@ void telnetLoop()
 
 void loop()
 {
+    // Check for Ctrl+C (0x03)
+    if (Serial.available())
+    {
+        char c = Serial.peek();
+        if (c == 0x03)
+        {
+            Serial.read(); // Consume
+            scriptEngine.abort();
+            Serial.println(F("\n[!] Abort signal received."));
+        }
+    }
+
     if (Serial.available())
     {
         static char serialBuf[LINE_BUF_SIZE];
@@ -102,7 +160,7 @@ void loop()
             if (serialPos > 0)
             {
                 serialBuf[serialPos] = '\0';
-                executeLine(serialBuf, Serial);
+                systemShell.execute(serialBuf, Serial);
                 serialPos = 0;
             }
             Serial.print(F("user@megaos:/$ "));
